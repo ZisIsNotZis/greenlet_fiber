@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>greenlet_fiber · 协作调度实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:0 5% 44px;background:#f6f6ee;color:#123c35;font:16px/1.75 system-ui,sans-serif}header,footer,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header,footer{padding:20px 0;border-bottom:1px solid #b9cdc3;font: bold 15px monospace}a{color:inherit;text-underline-offset:5px}h1{font-size:clamp(32px,5vw,58px);line-height:1.18;letter-spacing:-.04em;margin:16px 0}h2{font-size:23px;margin:0}p{margin:10px 0}main{padding:44px 0 24px}small{color:#34685d;font-weight:650}section{margin:22px 0;padding:26px;border-radius:20px;background:white}.lab{background:#103d37;color:#f8fff6}.lab p{color:#cce3d9}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}.grid section{margin:0}strong,.num{color:#067663}.num{font:700 34px monospace}button{cursor:pointer;border:none;color:#153e34;background:#b9f297;padding:10px 17px;border-radius:25px;font:bold 15px system-ui}button:disabled{opacity:.45}table{width:100%;table-layout:fixed;border-spacing:4px;text-align:center;font-size:14px;margin:20px 0}td,th{padding:9px 0;border-radius:6px}td{background:#28544f;color:#d8ece4}td.run{background:#b9f297;color:#143b31;font-weight:bold}td.block{background:#715437;color:#ffe3be}td.end{background:#517575;color:white}td.future{opacity:.26}code{overflow-wrap:anywhere}#note{min-height:3.6em}footer{border-top:1px solid #b9cdc3;border-bottom:none}li{margin:9px 0}ul{padding-left:20px}
+@media(max-width:680px){.grid{grid-template-columns:1fr;gap:16px}section{padding:17px}table{font-size:12px;border-spacing:2px}header{font-size:13px}main{padding-top:26px}#note{min-height:5.4em}}
+</style>
+<header><span>◈ greenlet_fiber</span><span>2026.12.15　/　本地验收通过</span></header>
+<main>
+<small>PYTHON　·　单线程协作调度　 /　0.1.0</small>
+<h1>让出执行权，任务仍在继续</h1>
+<p>一个线程可以轮流执行多个普通 Python 函数。每个函数保留自己的调用栈，主动让出后从原处继续。适合需要明确控制执行顺序的任务。阻塞调用仍会卡住整个线程。</p>
+</main>
+<div class="row"><div><div class="num">14 / 14</div>源码测试通过</div><div><div class="num">14 / 14</div>独立安装测试通过</div><div><div class="num">5 / 5</div>示例中的任务均已终止</div></div>
+<section class="lab">
+<div class="row"><h2>为什么还不能唤醒消费者？</h2><span>01　/　调度回放</span></div>
+<p>按 README 示例重建。横向读取每次调度，绿色表示本轮执行的任务，棕色表示等待依赖。</p>
+<table aria-label="三个任务的执行轨迹">
+<tr><th>任务</th><th>①</th><th>②</th><th>③</th><th>④</th><th>⑤</th></tr>
+<tr><th>消费</th><td class="run">等待</td><td class="block">阻塞</td><td class="block">阻塞</td><td>就绪</td><td class="run">完成</td></tr>
+<tr><th>获取</th><td>就绪</td><td class="run">让出</td><td>就绪</td><td class="run">完成</td><td class="end">已结束</td></tr>
+<tr><th>同伴</th><td>就绪</td><td>就绪</td><td class="run">完成</td><td class="end">已结束</td><td class="end">已结束</td></tr>
+</table>
+<div class="row"><b id="step">完整轨迹</b><div><button id="prev">上一步</button> <button id="next">从头回放</button></div></div>
+<p id="note" aria-live="polite">获取任务在第 ② 步让出时还活着。直到第 ④ 步返回根调度器，确认 .dead 为真，消费者才重新排队。</p>
+</section>
+<div class="grid">
+<section><small>02　/　关键判断</small><h2>怎样确认任务已经结束？</h2>
+<p>旧实验曾观察到就绪队列已空、任务却还活着。队列只能回答谁能运行。现在每次切换都回到线程根节点，由它检查句柄，再从各等待集合中移除已终止的依赖。</p>
+<p><strong>可检验的推论</strong>　根调用者和两个消费者等待同一组任务时，根等待可先返回。两个消费者已就绪，要再次调度才继续。<a href="tests/test_cooperative.py">共享依赖测试</a>验证了这个边界。</p></section>
+<section><small>03　/　使用边界</small><h2>谁负责继续执行？</h2>
+<p><code>fiber()</code> 只登记。根节点调用 <code>schedule()</code> 按先进先出顺序运行。任务内普通让出默认受 0.1 秒时间片限制，强制让出需要有同伴就绪。</p>
+<p><strong>终止也可能是失败。</strong>普通未捕获异常先交给根调用者，捕获后可再次调度。等待者不会收到依赖的异常。循环等待会在无法推进时报错，无法自动解除。</p></section>
+</div>
+<section><small>04　/　交付与决策</small><h2>GitHub 发行版 · MIT</h2>
+<ul>
+<li>根包已整合，独立环境从 wheel 安装，六个公开接口可用。旧抢占接口已移出，历史 inject 可能导致解释器崩溃。</li>
+<li>本轮在 WSL、CPython 3.12.16、greenlet 3.5.6 上使用两个临时环境，安装版单轮测试约 4 毫秒。此时间仅反映测试开销。未调用项目模型服务。</li>
+<li>当前验收已结束。原生 Windows 尚未验证。大量等待者可能拖慢逐个扫描，出现此类负载时再测量等待人数对完成耗时的影响。</li>
+<li><a href="https://github.com/ZisIsNotZis/greenlet_fiber/releases/tag/v0.1.0">下载 0.1.0</a> · 本次仅通过 GitHub 分发。<a href="https://github.com/ZisIsNotZis/greenlet_fiber/actions">查看 Linux 测试矩阵</a>。</li>
+</ul>
+</section>
+<footer><a href="README.md">使用与迁移 ↗</a><a href="greenlet_fiber/example.py">运行示例 ↗</a><a href="COMPLETION.md">复现验收 ↗</a></footer>
+<script>
+const notes=['消费者调用 wait(job)，离开就绪队列，等待获取任务终止。','获取任务主动让出，排到同伴后面。此时 job.dead 仍为假。','同伴执行完毕。消费者依赖的是获取任务，所以仍然阻塞。','获取任务返回。根节点确认 job.dead 为真，将消费者放回就绪队列。','消费者从 wait 返回，检查依赖已终止，随后完成。'];
+let n=5;
+const prev=document.querySelector('#prev'),next=document.querySelector('#next');
+function show(i){
+ n=i;
+ document.querySelectorAll('td').forEach(cell=>cell.classList.toggle('future',cell.cellIndex>i));
+ document.querySelector('#step').textContent=i+' / 5';
+ document.querySelector('#note').textContent=notes[i-1];
+ prev.disabled=i===1;
+ next.textContent=i===5?'从头回放':'下一步';
+}
+prev.onclick=()=>show(n-1);
+next.onclick=()=>show(n%5+1);
+</script>
+</html>

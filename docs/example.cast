@@ -1,0 +1,3 @@
+{"version": 2, "width": 76, "height": 12}
+[0.002404, "o", "$ python -I -m greenlet_fiber.example\r\n"]
+[0.017889, "o", "consumer: waiting\r\nproducer: yielding\r\npeer: ran during yield\r\ncaller: caught example task failed\r\nlater: drained\r\nproducer: resumed and returning\r\nconsumer: dependency ended\r\nall handles terminated\r\n"]

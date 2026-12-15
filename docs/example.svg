@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="288" viewBox="0 0 720 288"><rect width="720" height="288" rx="15" fill="#103d37"/><g font-family="monospace" font-size="17">
+<text x="24" y="35" fill="#b9f297">$ python -I -m greenlet_fiber.example</text>
+<text x="24" y="62" fill="#f6f6ee">consumer: waiting</text>
+<text x="24" y="89" fill="#f6f6ee">producer: yielding</text>
+<text x="24" y="116" fill="#f6f6ee">peer: ran during yield</text>
+<text x="24" y="143" fill="#ffcd89">caller: caught example task failed</text>
+<text x="24" y="170" fill="#f6f6ee">later: drained</text>
+<text x="24" y="197" fill="#f6f6ee">producer: resumed and returning</text>
+<text x="24" y="224" fill="#f6f6ee">consumer: dependency ended</text>
+<text x="24" y="251" fill="#b9f297">all handles terminated</text>
+</g></svg>

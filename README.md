@@ -1,205 +1,64 @@
-# greenlet_fiber: fiber with greenlet
+# ![Fiber paths](docs/mark.svg) greenlet_fiber
 
-**项目状态 · 未完成（2026-11-26）**。在独立环境执行 README 协作调度的两个 fiber，均按顺序输出；README 对抢占/切换明确提示仍需严谨测试、可能导致解释器崩溃。 以协作路径为最低验收范围，明确不安全抢占的支持边界。
+Run ordinary Python functions in turns on one thread. Each function can pause deep in its call stack and resume when its dependencies finish. A peer can make progress during an explicit yield. Blocking I/O still stalls the thread.
 
-### Basic usage
+## Try it
+
+Use a fresh virtual environment with Python 3.12 or newer. Install the [GitHub release](https://github.com/ZisIsNotZis/greenlet_fiber/releases/tag/v0.1.0) and run the bundled example from any directory.
+
+```sh
+python -m pip install https://github.com/ZisIsNotZis/greenlet_fiber/releases/download/v0.1.0/greenlet_fiber-0.1.0-py3-none-any.whl
+python -I -m greenlet_fiber.example
+```
+
+The [example](greenlet_fiber/example.py) catches a task failure, resumes the queue and checks all five handles. Look for **all handles terminated**. Keep assertions enabled.
+
+![Terminal output from the installed example](docs/example.svg)
+
+[Terminal recording](docs/example.cast) · [中文看板，可下载后离线打开](dashboard.html) · [Verification](COMPLETION.md)
+
+## Wait for a dependency
+
+Save this as `demo.py` and run `python demo.py` in the same environment.
 
 ```python
-from greenlet_fiber import fiber, schedule
+from greenlet_fiber import fiber, schedule, setlog, wait
 
-# register fibers. They won't be actually ran unless scheduled
-fiber(print, 'hello world')
-fiber(print, 'hello', 'world', 'again', sep='! ', end='!\n')
+setlog(False)  # optional: hide switch diagnostics
 
-# schedule fibers
-# will run all schedulable fibers until none left, then return back to main
-schedule()
+def fetch():
+    schedule(force=True)  # give another ready fiber a turn
+    print('fetch finished')
+
+def consume():
+    wait(job)
+    assert job.dead  # no resumption while job is merely yielded
+    print('safe to consume')
+
+fiber(consume)
+job = fiber(fetch)
+fiber(print, 'peer ran while fetch yielded')
+schedule()  # drain from the calling thread's root greenlet
 ```
 
-### Cooperative scheduling
+Expected order: `peer ran while fetch yielded`, `fetch finished`, `safe to consume`. `fiber()` registers without running and forwards positional/keyword arguments. Returned greenlets are handles for `.dead` and `wait()`; do not switch, throw into, or reparent them yourself.
 
-* do note that `schedule` will refuse to switch if current time slice (default 0.1s) didn't run out.
-  Use `setslice(seconds)` or `schedule(force=True)` if not desired
+## What the cooperative calls guarantee
 
-```python
-from greenlet_fiber import fiber, schedule
-from time import sleep
+- At the thread root, `schedule()` drains ready work, including nested registrations. A normal return means no managed work remains ready or blocked; a second empty call does nothing. `schedule(force=True)` is also accepted at the root. Within a running fiber, `schedule()` respects the minimum elapsed slice (`setslice(seconds)`, default 0.1 s); use `force=True` to yield immediately to a ready peer, or `setslice(0)` to omit the gate for ordinary yields. Ready work is FIFO; there is no promise of the old random order or exact switch-log IDs.
+- `wait(*handles)` waits for **termination**, not a result or success. It is not gated by the time slice. Repeated or already-dead handles are harmless. Root `wait()` runs the ready queue only until the requested handles are dead; unrelated ready tasks can run on the way, and any leftovers can be drained with `schedule()`. `waitmap(f, row1, row2, ...)` registers `f(*row)` per row and waits for those calls; it returns no results.
+- An unhandled task exception reaches the root `schedule()` or root `wait()` promptly, except `greenlet.GreenletExit`, which greenlet treats as termination without raising at the root. When an exception propagates, the failed handle is already dead. The dispatcher makes its waiters eligible but does not continue dispatching before the exception is delivered; catch the exception if work should continue, then call `schedule()` again. A waiter does not receive the dependency's exception. If no ready work can unblock the remaining tasks, the affected `schedule()` or root `wait()` raises `RuntimeError`; there is no cancellation or automatic cycle recovery. A root wait for a different task can still stop successfully if that task terminates.
+- Pass only handles from the current thread's scheduler. Foreign, unmanaged and self dependencies raise `ValueError` before blocking. `waiter=` can specify the current greenlet only (or be omitted); another greenlet raises `ValueError` before mutating work. To wait on behalf of a different fiber, put the `wait()` call in that fiber. Unmanaged greenlets cannot drive this dispatcher (`RuntimeError`). These guards are not a sandbox for callers that directly manipulate the returned greenlets.
 
+## Migration and limits
 
-def nice_function(name):
-    for i in range(10):
-        print(name, i)
-        sleep(.1)
-        # give other fibers chance to run
-        # without this, fiber can't be rescheduled before finish
-        schedule()
+- Import the six names above from `greenlet_fiber`. Queues and handles belong to a single thread. The settings `setlog(bool)` (initially enabled) and `setslice(seconds)` apply across threads. Root dispatch is immediate. Move waits into the waiting function and remove assumptions about random order.
+- Internal scheduler arguments such as `finish=`, old submodules and experimental `setpreemptive`, `wrap` and `inject` imports are removed. Code needing preemption cannot migrate unchanged. The [original implementation](https://github.com/ZisIsNotZis/greenlet_fiber/tree/a72519a4b0cde50f63b0339632fce166ffdbbed6) is excluded from the package. Its injection experiment can crash the interpreter. Never mix schedulers.
+- For Linux versions see [CI](https://github.com/ZisIsNotZis/greenlet_fiber/actions). Native Windows and large workloads remain unverified. Each task completion scans blocked waiters. Avoid dependency cycles since blocked tasks can remain in the thread for its lifetime.
 
 
-fiber(nice_function, 'a')
-fiber(nice_function, 'b')
+## Help and changes
 
-schedule()
-```
+[Questions and bug reports](https://github.com/ZisIsNotZis/greenlet_fiber/issues) · [Private security reports](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-### Preemptive scheduling by signal
-
-* only works on main thread due to python signal handling
-* occupies SIGALARM (fine for most cases)
-* can't interrupt during C function (I believe)
-
-```python
-from greenlet_fiber import fiber, schedule, setpreemptive
-from time import sleep
-
-
-def bad_function(name):
-    for i in range(10):
-        print(name, i)
-        sleep(.1)
-        # schedule()
-
-
-fiber(bad_function, 'a')
-fiber(bad_function, 'b')
-
-# will force switching every 0.1 seconds
-# to disable, setpreemptive(0)
-setpreemptive(0.1)
-schedule()
-```
-
-### Preemptive scheduling by "wrap"
-
-* this is aggressive. Since it wraps every callable (including class), so doing e.g. MyClass.MY_CONST will probably
-  error
-
-```python
-from greenlet_fiber import schedule, wrap
-from time import sleep
-
-
-def bad_function(name):
-    for i in range(10):
-        print(name, i)
-        sleep(.1)
-        # schedule()
-
-
-# will wrap function and traverse EVERY callable inside (infectious upon depth), to call `schedule` ahead
-nice_function = wrap(bad_function, schedule, depth=1)
-```
-
-which is essentially
-
-```python
-from greenlet_fiber import schedule
-from time import sleep
-
-
-def _wrap_range(*_, **__):
-    schedule()
-    return range(*_, **__)
-
-
-def _wrap_print(*_, **__):
-    schedule()
-    return print(*_, **__)
-
-
-def _wrap_sleep(*_, **__):
-    schedule()
-    return sleep(*_, **__)
-
-
-def nice_function(name):
-    schedule()
-    for i in _wrap_range(10):
-        _wrap_print(name, i)
-        _wrap_sleep(.1)
-```
-
-### Preemptive scheduling by "inject"
-
-* this is even more aggressive. It creates a new function by rewriting target's python bytecode, to inject new
-  instructions of calling `schedule` from time to time
-* somewhat tested, will probably crash the whole interpreter if bug hidden somewhere
-
-```python
-from greenlet_fiber import schedule, inject
-from time import sleep
-
-
-def bad_function(name):
-    for i in range(10):
-        print(name, i)
-        sleep(.1)
-        # schedule()
-
-
-# will inject calling `schedule` every 10 instructions
-#
-# note that python bytecode doesn't fully correspond to code, so it can inject
-# to a lot of places where no code can be possibly written in real python
-# this is somewhat tested to be fine, but need more rigorous testing
-nice_function = inject(bad_function, schedule, per=10)
-```
-
-old byte code
-
-```
-  2           0 LOAD_GLOBAL              0 (range)
-              2 LOAD_CONST               1 (10)
-              4 CALL_FUNCTION            1
-              6 GET_ITER
-        >>    8 FOR_ITER                11 (to 32)
-             10 STORE_FAST               1 (i)
-
-  3          12 LOAD_GLOBAL              1 (print)
-             14 LOAD_FAST                0 (name)
-             16 LOAD_FAST                1 (i)
-             18 CALL_FUNCTION            2
-             20 POP_TOP
-
-  4          22 LOAD_GLOBAL              2 (sleep)
-             24 LOAD_CONST               2 (0.1)
-             26 CALL_FUNCTION            1
-             28 POP_TOP
-             30 JUMP_ABSOLUTE            4 (to 8)
-
-  2     >>   32 LOAD_CONST               0 (None)
-             34 RETURN_VALUE
-
-```
-
-new byte code
-
-```
-  2           0 LOAD_GLOBAL              0 (range)
-              2 LOAD_CONST               1 (10)
-              4 CALL_FUNCTION            1
-              6 GET_ITER
-        >>    8 FOR_ITER                14 (to 38)     # fixed
-             10 STORE_FAST               1 (i)
-
-  3          12 LOAD_GLOBAL              1 (print)
-             14 LOAD_FAST                0 (name)
-             16 LOAD_FAST                1 (i)
-             18 CALL_FUNCTION            2
-             20 LOAD_GLOBAL              3 (schedule)  # new
-
-  4          22 CALL_FUNCTION            0             # new
-             24 POP_TOP                                # new
-             26 POP_TOP
-             28 LOAD_GLOBAL              2 (sleep)
-             30 LOAD_CONST               2 (0.1)
-
-  2          32 CALL_FUNCTION            1
-             34 POP_TOP
-             36 JUMP_ABSOLUTE            4 (to 8)
-        >>   38 LOAD_CONST               0 (None)
-             40 RETURN_VALUE
-```
-
-as can be seen, calling `schedule()` (20 to 24) is injected before the cleanup step (26) of calling `print(name, i)` (12
-to 26), which is not possible in real python, but it does work fine. for loop (8) is automatically fixed since it has
-jump-like argument
+[MIT License](LICENSE) · Copyright © 2026 ZisIsNotZis

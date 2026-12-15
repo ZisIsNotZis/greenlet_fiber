@@ -1,0 +1,3 @@
+include CHANGELOG.md CONTRIBUTING.md SECURITY.md COMPLETION.md dashboard.html requirements.txt
+recursive-include docs *.svg *.cast
+recursive-include tests *.py
