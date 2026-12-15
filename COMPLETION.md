@@ -26,3 +26,7 @@ The prior diagnostics recorded a queue empty while a handle was still alive and 
 A task always transfers back to its thread root. Only the root observes termination after switch returns and removes that dependency from waiting sets. A yielded task stays live. Root wait keeps its own pending set so it can stop without running just-awakened consumers. The shared-target regression checks that boundary. No throughput guarantee follows from these functional checks.
 
 See [GitHub Actions](https://github.com/ZisIsNotZis/greenlet_fiber/actions) for Linux matrix results. Native Windows and preemption are outside this verification. Distribution is via GitHub Releases.
+
+## Public v0.1.0 check
+
+[Release](https://github.com/ZisIsNotZis/greenlet_fiber/releases/tag/v0.1.0) at `63016d6` passed [Linux CI on Python 3.12, 3.13 and 3.14](https://github.com/ZisIsNotZis/greenlet_fiber/actions/runs/49538840609). Both downloaded assets matched the local build and SHA256SUMS. A fresh Python 3.12 environment outside the checkout installed the public wheel via the README URL. The example ended with `all handles terminated` twice, the README snippet printed the documented order, pip reported no broken requirements and all 14 tests from the downloaded source archive passed against the installed package.

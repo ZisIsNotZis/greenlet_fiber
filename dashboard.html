@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:0 5% 44px;background:#f6f6ee;color:#123c35;font:16px/1.75 system-ui,sans-serif}header,footer,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header,footer{padding:20px 0;border-bottom:1px solid #b9cdc3;font: bold 15px monospace}a{color:inherit;text-underline-offset:5px}h1{font-size:clamp(32px,5vw,58px);line-height:1.18;letter-spacing:-.04em;margin:16px 0}h2{font-size:23px;margin:0}p{margin:10px 0}main{padding:44px 0 24px}small{color:#34685d;font-weight:650}section{margin:22px 0;padding:26px;border-radius:20px;background:white}.lab{background:#103d37;color:#f8fff6}.lab p{color:#cce3d9}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}.grid section{margin:0}strong,.num{color:#067663}.num{font:700 34px monospace}button{cursor:pointer;border:none;color:#153e34;background:#b9f297;padding:10px 17px;border-radius:25px;font:bold 15px system-ui}button:disabled{opacity:.45}table{width:100%;table-layout:fixed;border-spacing:4px;text-align:center;font-size:14px;margin:20px 0}td,th{padding:9px 0;border-radius:6px}td{background:#28544f;color:#d8ece4}td.run{background:#b9f297;color:#143b31;font-weight:bold}td.block{background:#715437;color:#ffe3be}td.end{background:#517575;color:white}td.future{opacity:.26}code{overflow-wrap:anywhere}#note{min-height:3.6em}footer{border-top:1px solid #b9cdc3;border-bottom:none}li{margin:9px 0}ul{padding-left:20px}
 @media(max-width:680px){.grid{grid-template-columns:1fr;gap:16px}section{padding:17px}table{font-size:12px;border-spacing:2px}header{font-size:13px}main{padding-top:26px}#note{min-height:5.4em}}
 </style>
-<header><span>◈ greenlet_fiber</span><span>2026.12.15　/　本地验收通过</span></header>
+<header><span>◈ greenlet_fiber</span><span>2026.12.15　/　公开发行已验证</span></header>
 <main>
 <small>PYTHON　·　单线程协作调度　 /　0.1.0</small>
 <h1>让出执行权，任务仍在继续</h1>
@@ -37,9 +37,9 @@
 <section><small>04　/　交付与决策</small><h2>GitHub 发行版 · MIT</h2>
 <ul>
 <li>根包已整合，独立环境从 wheel 安装，六个公开接口可用。旧抢占接口已移出，历史 inject 可能导致解释器崩溃。</li>
-<li>本轮在 WSL、CPython 3.12.16、greenlet 3.5.6 上使用两个临时环境，安装版单轮测试约 4 毫秒。此时间仅反映测试开销。未调用项目模型服务。</li>
-<li>当前验收已结束。原生 Windows 尚未验证。大量等待者可能拖慢逐个扫描，出现此类负载时再测量等待人数对完成耗时的影响。</li>
-<li><a href="https://github.com/ZisIsNotZis/greenlet_fiber/releases/tag/v0.1.0">下载 0.1.0</a> · 本次仅通过 GitHub 分发。<a href="https://github.com/ZisIsNotZis/greenlet_fiber/actions">查看 Linux 测试矩阵</a>。</li>
+<li>GitHub Actions 在 Linux 上通过 Python 3.12、3.13、3.14 三组测试。另在 WSL 的全新环境中从公开链接安装，核对两个发行文件的 SHA-256，并用源码包中的 14 项测试复验。</li>
+<li>首次公开验收使用临时环境，单轮功能测试不足一秒，未调用模型服务。原生 Windows 尚未验证。大量等待者可能拖慢逐个扫描，出现此类负载时再测量等待人数对完成耗时的影响。</li>
+<li><a href="https://github.com/ZisIsNotZis/greenlet_fiber/releases/tag/v0.1.0">下载 0.1.0</a> · 本次仅通过 GitHub 分发。<a href="https://github.com/ZisIsNotZis/greenlet_fiber/actions/runs/49538840609">查看 Linux 测试矩阵</a>。</li>
 </ul>
 </section>
 <footer><a href="README.md">使用与迁移 ↗</a><a href="greenlet_fiber/example.py">运行示例 ↗</a><a href="COMPLETION.md">复现验收 ↗</a></footer>
